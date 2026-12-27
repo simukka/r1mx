@@ -1,0 +1,93 @@
+# lemo_pinout_probe.py capture — 2026-08-15T18:39:06Z
+
+========================================================================
+BUS PIRATE SELF-TEST
+========================================================================
+The firmware requires that NOTHING is connected to the Bus Pirate for
+this test — every IO pin is driven and cross-checked against its
+neighbours, so an attached connector will report false failures.
+
+>>> DISCONNECT every wire from the Bus Pirate.
+[ok]   Bus Pirate terminal port: /dev/ttyACM0
+  i
+  Invalid command: helpi. Type ? for help.
+  HiZ> 
+
+[*] running `~` (this takes a few seconds) ...
+  ~
+  SELF TEST STARTING
+  DISABLE IRQ: OK
+  ADC SUBSYSTEM: VUSB  5.16V OK
+  FLASH STORAGE: OK
+  PSU ENABLE: OK
+  VREG==VOUT:  3309 = 3283 OK
+  BIO FLOAT TEST (SHOULD BE 0/<0.30V)
+  BIO0 FLOAT: 0/0.06V OK
+  BIO1 FLOAT: 0/0.06V OK
+  BIO2 FLOAT: 0/0.05V OK
+  BIO3 FLOAT: 0/0.05V OK
+  BIO4 FLOAT: 0/0.07V OK
+  BIO5 FLOAT: 0/0.07V OK
+  BIO6 FLOAT: 0/0.07V OK
+  BIO7 FLOAT: 0/0.07V OK
+  BIO HIGH TEST (SHOULD BE >3.00V)
+  BIO0 HIGH: 3.29V OK
+  BIO1 HIGH: 3.30V OK
+  BIO2 HIGH: 3.29V OK
+  BIO3 HIGH: 3.29V OK
+  BIO4 HIGH: 3.30V OK
+  BIO5 HIGH: 3.28V OK
+  BIO6 HIGH: 3.29V OK
+  BIO7 HIGH: 3.31V OK
+  BIO LOW TEST (SHOULD BE <0.30V)
+  BIO0 LOW: 0.02V OK
+  BIO1 LOW: 0.02V OK
+  BIO2 LOW: 0.02V OK
+  BIO3 LOW: 0.01V OK
+  BIO4 LOW: 0.02V OK
+  BIO5 LOW: 0.02V OK
+  BIO6 LOW: 0.02V OK
+  BIO7 LOW: 0.02V OK
+  LA_BPIO TEST (SHOULD BE 1)
+  LA_BPIO0 HIGH: 1 OK
+  LA_BPIO: 0:1 1:0 2:0 3:0 4:0 5:0 6:0 7:0
+  LA_BPIO1 HIGH: 1 OK
+  LA_BPIO: 0:0 1:1 2:0 3:0 4:0 5:0 6:0 7:0
+  LA_BPIO2 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:1 3:0 4:0 5:0 6:0 7:0
+  LA_BPIO3 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:0 3:1 4:0 5:0 6:0 7:0
+  LA_BPIO4 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:0 3:0 4:1 5:0 6:0 7:0
+  LA_BPIO5 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:0 3:0 4:0 5:1 6:0 7:0
+  LA_BPIO6 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:0 3:0 4:0 5:0 6:1 7:0
+  LA_BPIO7 HIGH: 1 OK
+  LA_BPIO: 0:0 1:0 2:0 3:0 4:0 5:0 6:0 7:1
+  TEST RP2350 E9 BUG FIX
+  BIO PULL-UP HIGH TEST (SHOULD BE 1/>3.00V)
+  BIO0 PU-HIGH: 1/3.27V OK
+  BIO1 PU-HIGH: 1/3.27V OK
+  BIO2 PU-HIGH: 1/3.28V OK
+  BIO3 PU-HIGH: 1/3.28V OK
+  BIO4 PU-HIGH: 1/3.26V OK
+  BIO5 PU-HIGH: 1/3.24V OK
+  BIO6 PU-HIGH: 1/3.24V OK
+  BIO7 PU-HIGH: 1/3.27V OK
+  BIO PULL-UP LOW TEST (SHOULD BE <0.30V)
+  BIO0 PU-LOW: 0.06V OK
+  BIO1 PU-LOW: 0.06V OK
+  BIO2 PU-LOW: 0.06V OK
+  BIO3 PU-LOW: 0.06V OK
+  BIO4 PU-LOW: 0.06V OK
+  BIO5 PU-LOW: 0.06V OK
+  BIO6 PU-LOW: 0.06V OK
+  BIO7 PU-LOW: 0.06V OK
+  CURRENT OVERRIDE: OK
+  CURRENT LIMIT TEST: OK
+  PUSH BUTTON (SPACE TO SKIP):
+
+[PASS] self-test clean — the instrument can be trusted.
+Next: prove the METHOD on a known-good RJ45 jack with magnetics:
+  lemo_pinout_probe.py matrix --pins 8 --id control-rj45

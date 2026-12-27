@@ -2588,9 +2588,17 @@ redone.su                  ← POSIX tar archive
 ```
 
 > **Corrected 2026-06-04:** redone.2/4 are NOT splash/manifest — they are 128-byte
-> RSA-1024 signatures. The upgrade flow RSA-verifies them against an embedded public
-> key (`0x6726F0`) before flashing, so a modified redone.1 with the original redone.2
-> **fails verification**. Full analysis + install paths: `upgrade_install_analysis.md`.
+> RSA-1024 signatures. The upgrade flow RSA-verifies them before flashing, so a modified
+> redone.1 with the original redone.2 **fails verification**.
+>
+> **Corrected again 2026-08-15:** the verifying key is **`/roFs/Red.pem` at file offset
+> `0x9D29A8`** (runtime `0x9E29A8`), not `0x6726F0`. `0x6726F0` is `/roFs/WindRiver.pem`,
+> which verifies neither signature and is dead in this build — the verifier picks between
+> them on the word at runtime `0x10004`, which is zero. Scheme is `md5WithRSAEncryption`
+> (MD5, **not** SHA-1) over the fully decrypted+decompressed payload. The verifier is
+> `verifyFile()` at runtime **`0x1B5FA8`** and returns **0 on success**. Full corrected
+> pipeline and the key-enrolment install route: **`upgrade_keyswap.md`**.
+> `upgrade_install_analysis.md` is partially superseded (see its banner).
 
 ### Decryption
 
