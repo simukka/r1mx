@@ -4,10 +4,16 @@ index_notes.py — Chunk, embed, and index reverse-engineering markdown notes in
 Reads all .md files from firmware/reverse/build_32/ (or a custom directory),
 splits by markdown heading section, and upserts into the ChromaDB "re_notes" collection.
 
+Each file's verification tier (the "<!-- TIER: Tx -->" marker on line 1; see
+/TRUTH_TIERS.md) is stored as chunk metadata ("tier"). T3 (superseded/disproven)
+and anything under attic/ are EXCLUDED by default so disproven facts cannot
+resurface as authoritative answers; pass --include-superseded to index them too.
+
 Usage:
-    python3 firmware/scripts/index_notes.py             # index new/changed files
-    python3 firmware/scripts/index_notes.py --reindex   # force re-index all
-    python3 firmware/scripts/index_notes.py --status    # show collection stats
+    python3 firmware/scripts/index_notes.py                     # index new/changed (skip T3/attic)
+    python3 firmware/scripts/index_notes.py --reindex           # force re-index all
+    python3 firmware/scripts/index_notes.py --include-superseded # also index T3/attic
+    python3 firmware/scripts/index_notes.py --status           # show collection stats + tier counts
     python3 firmware/scripts/index_notes.py --src-dir /path/to/dir
 
 Environment variables (also loaded from repo root .env):
@@ -59,6 +65,22 @@ CHUNK_OVERLAP = 50
 BATCH_SIZE    = 64
 
 _HEADING_RE = re.compile(r'^#{1,6} ', re.MULTILINE)
+
+# Verification tier marker (see /TRUTH_TIERS.md), e.g. "<!-- TIER: T1 -->"
+_TIER_RE = re.compile(r'<!--\s*TIER:\s*(T0|T1|T2|T3|CANON)\b', re.IGNORECASE)
+_VALID_TIERS = {"T0", "T1", "T2", "T3", "CANON"}
+
+
+def extract_tier(text: str) -> str:
+    """Return the file's declared verification tier, or 'UNMARKED'.
+
+    Only the first few lines are inspected so a TIER mention deeper in prose
+    cannot masquerade as the file's marker.
+    """
+    head = "\n".join(text.splitlines()[:5])
+    m = _TIER_RE.search(head)
+    return m.group(1).upper() if m else "UNMARKED"
+
 
 _embed_model = None
 
@@ -179,6 +201,8 @@ def index_file(
     if not text.strip():
         return 0
 
+    tier = extract_tier(text)
+
     chunks = make_chunks(text, path.name)
     if not chunks:
         return 0
@@ -197,6 +221,7 @@ def index_file(
                 "file_hash":     file_hash,
                 "chunk_index":   batch_start + i,
                 "total_chunks":  len(chunks),
+                "tier":          tier,
             }
             for i in range(len(batch))
         ]
@@ -235,6 +260,9 @@ def main() -> None:
     ap.add_argument("--src-dir", default=str(DEFAULT_SRC), help="Directory to scan for .md files")
     ap.add_argument("--reindex", action="store_true", help="Force re-index all files")
     ap.add_argument("--status",  action="store_true", help="Show collection stats and exit")
+    ap.add_argument("--include-superseded", action="store_true",
+                    help="Also index T3 (superseded/disproven) and attic/ notes "
+                         "(excluded by default; see /TRUTH_TIERS.md)")
     args = ap.parse_args()
 
     if not wait_for_chroma():
@@ -253,7 +281,13 @@ def main() -> None:
         log.info("Collection '%s': %d chunks indexed", COLLECTION_NAME, count)
         try:
             results = collection.get(include=["metadatas"], limit=10000)
-            files = sorted({m.get("filename", "?") for m in (results.get("metadatas") or [])})
+            metas = results.get("metadatas") or []
+            files = sorted({m.get("filename", "?") for m in metas})
+            tiers: dict[str, int] = {}
+            for m in metas:
+                tiers[m.get("tier", "UNMARKED")] = tiers.get(m.get("tier", "UNMARKED"), 0) + 1
+            log.info("Tiers (chunks): %s",
+                     ", ".join(f"{k}={v}" for k, v in sorted(tiers.items())))
             log.info("Files: %s", ", ".join(files))
         except Exception:
             pass
@@ -269,7 +303,17 @@ def main() -> None:
 
     total_chunks = 0
     skipped = 0
+    excluded = 0
     for path in md_files:
+        # Tier-aware exclusion: by default keep disproven/superseded material out of
+        # the index so it cannot resurface as an authoritative answer (the base-0 trap).
+        if not args.include_superseded:
+            tier = extract_tier(path.read_text(errors="replace"))
+            if tier == "T3" or "/attic/" in path.as_posix():
+                excluded += 1
+                log.info("  [x] %s  (excluded: %s)", path.name,
+                         "attic" if "/attic/" in path.as_posix() else "T3")
+                continue
         added = index_file(path, collection, reindex=args.reindex)
         if added:
             total_chunks += added
@@ -279,9 +323,9 @@ def main() -> None:
             log.debug("  [=] %s  (already indexed)", path.name)
 
     log.info(
-        "Done. %d files skipped (already indexed), %d new chunks added. "
-        "Collection now has %d total chunks.",
-        skipped, total_chunks, collection.count(),
+        "Done. %d files skipped (already indexed), %d excluded (T3/attic), "
+        "%d new chunks added. Collection now has %d total chunks.",
+        skipped, excluded, total_chunks, collection.count(),
     )
 
 

@@ -460,7 +460,9 @@ def search_notes(query: str, top_k: int = 8) -> str:
     qemu_howto.md, and other build_32 markdown notes.
     Use for questions like 'what is the SDA base address', 'how do QEMU patches work',
     'what are the VxWorks task priorities', or 'how is the firmware package encrypted'.
-    Requires index_notes.py to have been run first.
+    Each result is tagged with its verification tier (T0 verified / T1 QEMU-or-HW only /
+    T2 hypothesis / CANON master index; see TRUTH_TIERS.md). Superseded (T3) notes are
+    excluded from the index. Requires index_notes.py to have been run first.
     """
     if not query.strip():
         return "Error: query is required"
@@ -480,7 +482,15 @@ def search_notes(query: str, top_k: int = 8) -> str:
             chunk_idx = meta.get("chunk_index", 0)
             total     = meta.get("total_chunks", 1)
             chunk_info = f"  chunk {chunk_idx + 1}/{total}" if total > 1 else ""
-            lines.append(f"[{i}] {location}{chunk_info}  [similarity: {score:.3f}]\n{doc[:800]}\n")
+            tier       = meta.get("tier", "UNMARKED")
+            lines.append(
+                f"[{i}] ({tier}) {location}{chunk_info}  [similarity: {score:.3f}]\n{doc[:800]}\n"
+            )
+        lines.append(
+            "Tier key (see TRUTH_TIERS.md): T0=verified · T1=QEMU-or-HW only · "
+            "T2=hypothesis, verify before acting · CANON=master index. "
+            "T3/superseded notes are excluded from this index."
+        )
         return "\n".join(lines)
     except Exception as e:
         return f"Notes search error: {e}"
