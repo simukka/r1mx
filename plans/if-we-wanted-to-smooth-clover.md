@@ -82,7 +82,7 @@ Write a minimal C renderer directly into the `FlashVx` framebuffer. No third-par
 
 | File / Address | Role |
 |---|---|
-| `firmware/reverse/build_32/extracted/software.patched.bin` | Firmware binary to patch |
+| `firmware/reverse/build_32/extracted/software.bin` | Firmware binary to modify |
 | `0x9E03BC` (in binary) | Primary SWF — replace for Option A |
 | `0x9D2AE0` (in binary) | OSD XML (`panels.xml`) — edit for Option A |
 | `firmware/reverse/build_32/src/xmlsocket/` | TCP 49152 server — keep or replace |
