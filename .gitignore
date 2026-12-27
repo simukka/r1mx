@@ -27,3 +27,20 @@ components/*/layout.json
 # Firmware 
 **/*.extracted
 **/*__MACOSX
+
+# --- Cruft / scratch (added 2026-12-27, repo restructure) ---
+# Windows / editor / JVM junk
+Thumbs.db
+Thumbs.db:encryptable
+*.orig
+hs_err_pid*.log
+nohup.out
+**/nohup.out
+
+# Scratch & bulk vendor installers (keep OUT of the repo; move installers off-tree)
+firmware/scratch/
+firmware/cleanup/
+
+# Loose root-level capture images (relocate into a captures/ dir if worth keeping)
+/wall.png
+/wall.jpg
