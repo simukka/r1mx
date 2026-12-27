@@ -59,30 +59,39 @@ PATCH_BYTES = bytes.fromhex("38600000" "4e800020")
 CANARY_ADDR = 0x00E269A4
 CANARY_VAL = 0x12348765
 
-# Upgrade-verify error flag (upgrade_install_analysis.md §"How verification works"):
-# the per-file verify sets *(0x00E9E85C)=1 on a failed EVP_VerifyFinal. It lives in
-# BSS (absolute live address, > image size) so it's only readable on the live core.
-ERROR_FLAG_ADDR = 0x00E9E85C
+# There is NO upgrade error flag. The old 0x00E9E85C was a misread: that address is
+# written by FUN_0005da9c, a generic logger with 364 xrefs, and the upgrade module uses
+# a different logger entirely. Kept as None so the trace code stays simple.
+ERROR_FLAG_ADDR = None
 
 # Upgrade pipeline waypoints — IMAGE offsets (flat image; live = img + --reloc).
-# Ordered early -> late; all four have low caller counts so each is a clean trap,
-# and there are exactly four, matching the PPC405's four IAC (PC) breakpoints that
-# XMD exposes. Tracing which fire (and in what order) shows how far an upgrade got.
-#   extract  FUN_000a8bdc  lib/libflashutils/extract.c — extract/decrypt/verify entry
-#   verify   FUN_00210800  per-file signature verify (calls the wrapper at its entry)
-#   wrapper  FUN_000af634  verify wrapper — the result gate / OVERRIDE POINT
-#   flash    FUN_000adc28  flash erase/program (only reached if verification passes)
+#
+# CORRECTED 2026-08-15 (see reverse/build_32/upgrade_keyswap.md §0). The previous
+# defaults (0x0A8BDC / 0x210800 / 0x0AF634 / 0x0ADC28) were profilemgr.cpp functions,
+# which is why NONE of them ever trapped on cam-working-01. Cause: the Ghidra corpus
+# was built at base 0 while software.bin links for 0x10000, so function names there are
+# file offsets but data constants are runtime addresses; matching them resolved to the
+# wrong module.
+#
+# These are IMAGE offsets, i.e. runtime - 0x10000:
+#   extract  0x1A6B1C  extractAndVerify()  — untar/AES-decrypt/gunzip, then verify x2
+#   verify   0x1A5FA8  verifyFile()        — the RSA-1024/MD5 gate. Returns 0 = OK.
+#   wrapper  0x1A5FA8  same function — it IS the override point (r3<-0, PC<-LR)
+#   flash    0x1A6E84  flashProgramRegionFromFile() — only reached once verify passes
+#
+# NOTE the PPC405 exposes four IAC slots; extract/verify/flash are three distinct ones,
+# so there is a spare. `wrapper` intentionally aliases `verify`.
 WAYPOINT_DEFAULTS = {
-    "extract": 0x000A8BDC,
-    "verify":  0x00210800,
-    "wrapper": 0x000AF634,
-    "flash":   0x000ADC28,
+    "extract": 0x001A6B1C,
+    "verify":  0x001A5FA8,
+    "wrapper": 0x001A5FA8,
+    "flash":   0x001A6E84,
 }
 WAYPOINT_DESC = {
-    "extract": "extract/decrypt/verify entry (extract.c FUN_000a8bdc)",
-    "verify":  "per-file signature verify (FUN_00210800)",
-    "wrapper": "verify wrapper — OVERRIDE POINT (FUN_000af634)",
-    "flash":   "flash erase/program (FUN_000adc28)",
+    "extract": "extractAndVerify() — untar/decrypt/gunzip (rt 0x1B6B1C)",
+    "verify":  "verifyFile() — RSA-1024/MD5 gate, 0=OK (rt 0x1B5FA8)",
+    "wrapper": "verifyFile() entry — OVERRIDE POINT r3<-0, PC<-LR (rt 0x1B5FA8)",
+    "flash":   "flashProgramRegionFromFile() (rt 0x1B6E84)",
 }
 # Early -> late ordering used for the trace summary / interpretation.
 WAYPOINT_ORDER = ["extract", "verify", "wrapper", "flash"]
@@ -327,10 +336,13 @@ def run_stage_b(args):
                 pc = regs.get("pc", 0) & 0xFFFFFFFF
                 name = by_pc.get(pc, f"?@0x{pc:08x}")
                 reached.append(name)
-                try:
-                    flag = f"errflag=0x{t.read_word(ERROR_FLAG_ADDR):08x}"
-                except Exception:
-                    flag = "errflag=?"
+                if ERROR_FLAG_ADDR is None:
+                    flag = ""
+                else:
+                    try:
+                        flag = f"errflag=0x{t.read_word(ERROR_FLAG_ADDR):08x}"
+                    except Exception:
+                        flag = "errflag=?"
                 print(f"  [HIT]  {name:8} PC=0x{pc:08x} r3=0x{regs.get('r3',0):08x} "
                       f"LR=0x{regs.get('lr',0):08x} {flag}")
 

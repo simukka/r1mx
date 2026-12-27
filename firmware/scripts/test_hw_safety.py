@@ -35,6 +35,8 @@ from __future__ import annotations
 
 import contextlib
 import io
+import itertools
+import re
 import shutil
 import socket
 import subprocess
@@ -43,6 +45,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))
@@ -443,6 +446,121 @@ class TestXmdRpcHostSide(unittest.TestCase):
         b = self.xmd_rpc.parse_mrd(
             "00000000:  DEADBEEF 00000001\n00000008:  CAFEBABE")
         self.assertEqual(b, bytes.fromhex("deadbeef00000001cafebabe"))
+
+
+class TestLemoPinoutProbeNeverSources(unittest.TestCase):
+    """lemo_pinout_probe.py drives a connector directly, so its safety invariant
+    is different from the RSP tooling's: it must never SOURCE current.
+
+    A Bus Pirate pin driven high would push 3.3V into an unpowered camera board
+    and back-feed it through the ESD diodes of whatever the connector lands on.
+    Sinking (drive low) and sensing (input + pull-up) cannot do that. So the
+    whole script is restricted to `a` and `@`, never `A`, and the restriction is
+    enforced in the transport rather than left to callers.
+    """
+
+    def setUp(self):
+        sys.path.insert(0, str(_HERE))
+        import lemo_pinout_probe  # noqa
+        self.mod = lemo_pinout_probe
+        # A BusPirate whose __init__ (and therefore pyserial) never runs.
+        self.bp = lemo_pinout_probe.BusPirate.__new__(lemo_pinout_probe.BusPirate)
+        self.bp._sent = []
+
+    def test_drive_high_is_refused(self):
+        for cmd in ("A 1", "A.3", "  A 7", "A 0"):
+            with self.assertRaises(self.mod.BPError, msg=f"{cmd!r} not refused"):
+                self.bp.send(cmd)
+
+    def test_refused_command_is_never_transmitted(self):
+        with self.assertRaises(self.mod.BPError):
+            self.bp.send("A 1")
+        self.assertEqual(self.bp._sent, [],
+                         "a refused command must not reach the audit trail, "
+                         "let alone the wire")
+
+    def test_source_file_contains_no_drive_high(self):
+        """Belt and braces: no code path anywhere builds a drive-high command."""
+        src = (_HERE / "lemo_pinout_probe.py").read_text()
+        # Ignore the guard itself, its docstrings, and the tests' own examples.
+        bad = [ln for ln in src.splitlines()
+               if re.search(r"""send\(\s*f?["']\s*A[\s.]""", ln)]
+        self.assertEqual(bad, [], f"drive-high command constructed at: {bad}")
+
+    def test_live_phase_requires_allow_powered(self):
+        """The powered phase must refuse without the explicit opt-in."""
+        class Args:
+            allow_powered = False
+        with self.assertRaises(SystemExit) as cm:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.mod.cmd_live(Args())
+        self.assertIn("allow-powered", str(cm.exception))
+
+    def test_hostile_pins_names_the_traced_rs232_driver(self):
+        """LEMO 7 is a traced MAX3221 DOUT; it must be on the refuse list."""
+        self.assertIn(7, self.mod.HOSTILE_PINS)
+        self.assertIn("DOUT", self.mod.HOSTILE_PINS[7])
+
+    def test_live_excludes_hostile_pins_before_mapping(self):
+        """The exclusion must happen when the mapping is BUILT.
+
+        Warning about a -12V pin and then mapping it anyway is how the buffer
+        dies, so assert the filter feeds the mapping rather than trailing it.
+        """
+        src = (_HERE / "lemo_pinout_probe.py").read_text()
+        body = src.split("def cmd_live(")[1].split("\ndef ")[0]
+        filt = body.index("HOSTILE_PINS")
+        built = body.index("mapping = {")
+        self.assertLess(filt, built,
+                        "cmd_live builds its channel mapping before filtering "
+                        "HOSTILE_PINS out of it")
+
+    def test_dmm_gate_tolerates_the_traced_driver_pin(self):
+        """-11.8V on LEMO 7 confirms the trace; it must not abort the run.
+
+        That pin is never mapped to a Bus Pirate channel, so its level cannot
+        hurt the instrument, and aborting would make `live` unrunnable on the
+        one connector we actually care about.
+        """
+        answers = iter(["", "0.01", "0.0", "-11.8"])
+        with mock.patch("builtins.input", lambda *_: next(answers)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = self.mod.dmm_gate([1, 8, 7])
+        self.assertEqual(got, {1: 0.01, 8: 0.0, 7: -11.8})
+
+    def test_dmm_gate_rejects_rs232_levels(self):
+        """A -11.8V pin is RS-232 idle and would destroy the Bus Pirate.
+
+        Pin 2 is untraced, so a driver level there means TRACED_PINOUT is wrong
+        and everything downstream is unsafe -- unlike pin 7, which is expected.
+        """
+        answers = iter(["", "0.01", "-11.8", "0.02"])
+        with mock.patch("builtins.input", lambda *_: next(answers)):
+            with self.assertRaises(SystemExit) as cm:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.mod.dmm_gate([1, 2, 3])
+        self.assertEqual(cm.exception.code, 4)
+
+    def test_dmm_gate_accepts_safe_levels(self):
+        answers = iter(["", "0.01", "3.3", "0.0"])
+        with mock.patch("builtins.input", lambda *_: next(answers)):
+            with contextlib.redirect_stdout(io.StringIO()):
+                got = self.mod.dmm_gate([1, 2, 3])
+        self.assertEqual(got, {1: 0.01, 2: 3.3, 3: 0.0})
+
+    def test_cover_schedule_is_complete(self):
+        """Every pin pair must appear in some hookup, or the matrix has holes."""
+        for n, k in ((10, 8), (9, 8), (8, 8), (6, 8)):
+            pins = list(range(1, n + 1))
+            sched = self.mod.cover_schedule(pins, k)
+            covered = set()
+            for g in sched:
+                self.assertLessEqual(len(g), k, "a hookup exceeds the channel count")
+                covered |= {frozenset(p) for p in itertools.combinations(g, 2)}
+            want = {frozenset(p) for p in itertools.combinations(pins, 2)}
+            self.assertEqual(covered, want,
+                             f"{n} pins on {k} channels leaves pairs unmeasured: "
+                             f"{sorted(tuple(sorted(p)) for p in want - covered)}")
 
 
 if __name__ == "__main__":

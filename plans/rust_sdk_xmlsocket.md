@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Context
 
 We've reverse-engineered the RED ONE MX SWF GUI and built a Python mock server. The camera exposes a TCP XML socket protocol on port 49152 (and an HTTP server on port 8000 for `panels.xml`). Now we want a **Rust SDK** that lets users programmatically connect to and control the camera via this protocol — replacing the Flash GUI with a clean programmatic interface.

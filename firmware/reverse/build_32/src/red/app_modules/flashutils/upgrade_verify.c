@@ -1,4 +1,24 @@
-/* upgrade_verify.c -- RED firmware-upgrade signature-verification path.
+/* upgrade_verify.c -- MISNAMED. See the correction notice below.
+ *
+ * !! ATTRIBUTION CORRECTED 2026-08-15 -- this file does NOT reconstruct the upgrade
+ * !! verifier. FUN_00210800 and FUN_000af634 are `app_modules/profilemgr/profilemgr.cpp`
+ * !! (ProfileMgrModule::RestoreFactoryDefaults and friends). The mix-up came from the
+ * !! Ghidra corpus being generated with the image at base 0 while software.bin links for
+ * !! RAM_LOW_ADRS = 0x10000: in those decompiles *function* names are file offsets but
+ * !! *data constants* are runtime addresses, so "which function references the extract.c
+ * !! string cluster at 0xD43000" silently resolved to file offset 0xD33000.
+ * !!
+ * !! The real upgrade verifier is `verifyFile()` at RUNTIME 0x1B5FA8 (file 0x1A5FA8),
+ * !! decompiled at ../../../ghidra/0x001a5fa8_FUN_001a5fa8.c. It returns 0 on SUCCESS.
+ * !! Its caller `extractAndVerify()` is runtime 0x1B6B1C. Full corrected pipeline in
+ * !! ../../../upgrade_keyswap.md.
+ * !!
+ * !! The CODE below is still valid and still relinks byte-exactly -- it reconstructs
+ * !! whatever really lives at 0x210800 / 0xaf634. Only the names, the comments and the
+ * !! "one-line BYPASS here" claim are wrong. Renaming the file and its functions to the
+ * !! profilemgr identities is pending; do not use it as a bypass reference.
+ *
+ * Original (incorrect) header follows.
  *
  * Module: lib/libflashutils (extract.c) + the per-file verify gate. This is the
  * security-critical right-to-repair surface: these functions decide whether a
@@ -7,7 +27,7 @@
  * package format and the verify/install flow.
  *
  * Reconstructed byte-for-bit with the original compiler (ccppc 3.4.4); verify with
- *   toolchain/in-container.sh python3 firmware/scripts/funcmatch.py units/upgrade_verify.c
+ *   toolchain/in-container.sh python3 firmware/scripts/funcmatch.py red/app_modules/flashutils/upgrade_verify.c
  *
  * Image functions are resolved at their absolute addresses via symbols.ld; data
  * (format strings) via data_symbols.ld so the @ha/@l (lis/addi) relocations match.

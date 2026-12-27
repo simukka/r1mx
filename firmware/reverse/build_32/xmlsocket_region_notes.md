@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # xmlsocket / UiIp connection region — reconstruction notes
 
 The xmlsocket subsystem (the UiIp module's XML-over-TCP connection handling: the

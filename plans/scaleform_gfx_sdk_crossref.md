@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan: Cross-Reference Build 32 Firmware Against Scaleform GFx SDKs
 
 ## Context

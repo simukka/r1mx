@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # RED ONE Build 32 — Debug Interface Analysis
 **Status: Initial findings complete**
 
@@ -139,35 +140,112 @@ Option 2 (via Ethernet REST/param API if exposed).
 ### Physical Location
 RED ONE camera has a 26-pin "CONTROL" connector that includes RS-232 signals (TX/RX). The XUartNs550 likely maps to this connector. A USB-to-RS232 or direct RS-232 adapter to the CONTROL connector could give serial console access if TTY0 can be redirected.
 
-### Serial/Network Port Pinout — 9-pin LEMO ↔ RJ45 (documented 2026-06-16)
-The camera's serial breakout uses a **9-pin LEMO** that maps to a standard **RJ45**
-(8P8C). The signals are **differential pairs** (RX±, TX±) plus two spare
-bidirectional pairs — i.e. this is wired to the **standard RJ45 4-pair pinout**
-(pairs 1‑2, 3‑6, 4‑5, 7‑8), not single-ended RS-232 TTL. Treat "RS-232" here as
-the connector's label; electrically it carries balanced pairs (RS-422/Ethernet
-style), so a plain 3-wire RS-232 cable will **not** work — use the LEMO↔RJ45
-breakout and a differential transceiver (or the network jack) on the host side.
+### Serial Port Pinout — 10-pin LEMO (J5) is **RS-232**, not Ethernet
 
-| LEMO pin | RJ45 pin | Signal / Description                         |
-|----------|----------|----------------------------------------------|
-| 1        | 3        | RX + (Receive Positive)                      |
-| 2        | 6        | RX − (Receive Negative)                      |
-| 3        | 1        | TX + (Transmit Positive)                     |
-| 4        | 2        | TX − (Transmit Negative)                     |
-| 5        | 7        | BI_D + (Bi-directional Data + / Spare)       |
-| 6        | 8        | BI_D − (Bi-directional Data − / Spare)       |
-| 7        | 4        | BI_D + (Bi-directional Data + / Spare)       |
-| 8        | 5        | BI_D − (Bi-directional Data − / Spare)       |
-| 9        | Shell    | Ground / Shield                              |
+> ✅ **RESOLVED 2026-08-16 by direct copper tracing of the bench unit.**
+> This connector is an **RS-232 port**. It is not Ethernet, and it never was.
 
-**Why this matters for access:** the RJ45 side uses the exact 10/100 Ethernet
-pair assignment (TX on 1‑2, RX on 3‑6) — so this connector is almost certainly
-the path to the **FPGA Ethernet MAC at `0xe1020000`** that carries WDB
-(UDP 17185) and the GPDB/GET_FILE services, not just a console UART. The two
-spare BI_D pairs (4‑5, 7‑8) are present for gigabit-style 4-pair use. This is the
-strongest candidate for the physical Ethernet access the remote-access plan
-depends on (see §6 transports and the camera-remote-access notes); confirm pair
-polarity with a cable tester before connecting host Ethernet.
+**Evidence chain:** LEMO ENG 1B (10-pin) → internal cable **P/N 140-000019** →
+header **J5** (`r1mx.db` `components` id 200 — the board's only `verified=1`
+hardware record, which already said *"Only 6 pins are connected"*) → **U3**, a
+**MAX3221** RS-232 line driver/receiver
+(`components/cpu_io_board/datasheets/max3221.pdf`, TI SLLS348P; the DB has U3's
+marking OCR'd as `MA32210`).
+
+> ⚠️ **TI pin numbering, not Maxim's — the two differ and swapping them silently
+> corrupts the result.** On TI's MAX3221, `RIN` is pin 8 and `DOUT` is pin 13; on
+> Maxim's, those same numbers land on a charge-pump capacitor terminal and
+> `FORCEON`. The table below uses TI numbering, matching the datasheet in this
+> repo.
+
+| LEMO pin | U3 pin | U3 signal | Meaning | Adapter end |
+|---|---|---|---|---|
+| **1** | **8** | `RIN` | RS-232 receiver input — **camera RX** | ← adapter **TXD** (DE-9 pin 3) |
+| 2 | ? | — | wired, destination not yet traced | — |
+| 3 | — | — | not connected | — |
+| 4 | ? | — | wired, destination not yet traced | — |
+| 5 | — | — | not connected | — |
+| 6 | ? | — | wired, destination not yet traced | — |
+| **7** | **13** | `DOUT` | RS-232 driver output — **camera TX** | → adapter **RXD** (DE-9 pin 2) |
+| **8** | **14** + **12** | `GND` + `FORCEON` | signal ground | — adapter **GND** (DE-9 pin 5) |
+| 9 | — | — | not connected | — |
+| 10 | — | — | not connected | — |
+
+Six wired conductors — 1, 2, 4, 6, 7, 8 — reached independently of the DB note
+and agreeing with it exactly.
+
+#### Why this closes the Ethernet question
+
+A MAX3221 has exactly **two** RS-232-level pins, `RIN` and `DOUT`, and the trace
+accounts for both. There is no transformer, no magnetics, and no third bus pin
+available, so this connector **cannot carry a differential pair**. The
+9-pin/4-pair RJ45 table that used to occupy this section (added in commit
+`3a5d440`, no cited source) describes something that is not on this connector,
+and is retained only in git history.
+
+**Consequence for access:** physical Ethernet — and with it the unauthenticated
+**WDB agent on UDP 17185** and the GPDB/`GET_FILE` service — is **not reachable
+through J5**. Laird did sell an **RD1-ENET** LEMO **9-pin**→RJ45 cable for the
+RED ONE, which remains evidence that a 9-pin Ethernet port exists somewhere on
+the body; it is a *different* connector from this one. Inventory every LEMO on
+the camera before concluding the camera has no Ethernet at all.
+
+**Consequence for the serial path:** §Physical Location above guessed the RS-232
+UART sat on a 26-pin CONTROL connector. There *is* an RS-232 UART, but its
+transceiver lands here, on the 10-pin LEMO. Whether this is the **console**
+(`XUartLite` @ `0xe0600000`) or one of the `XUartNs550` channels (`0xe0640000` /
+`0xe0650000`, i.e. the `TTY0` lens-control path) is not yet known — see open
+items.
+
+#### Building the cable
+
+Three wires, to a DE-9 or USB-serial adapter:
+
+```
+LEMO 1  <-  adapter TXD  (DE-9 pin 3)     camera RX,  U3 RIN
+LEMO 7  ->  adapter RXD  (DE-9 pin 2)     camera TX,  U3 DOUT
+LEMO 8  --  adapter GND  (DE-9 pin 5)
+```
+
+Three things will bite otherwise:
+
+1. **These are true RS-232 levels (±5–12 V), not logic level.** Use a real
+   transceiver adapter. A 3.3 V FTDI/UART cable will not work and may be damaged.
+2. **Wire the TX line even if you only want to listen.** U3 pin 12 `FORCEON` is
+   tied to the ground net, which arms the MAX3221 auto-power-down: with
+   `FORCEOFF` high, the driver stays **disabled** until a valid RS-232 level
+   appears on `RIN`. A listen-only cable can therefore make a perfectly healthy
+   port look dead.
+3. **Never put a Bus Pirate on LEMO 7 with the camera powered.** It is a driver
+   output idling at −5…−12 V against a 1.2–5 V tolerant buffer.
+   `lemo_pinout_probe.py` refuses to map it (`HOSTILE_PINS`); a DMM handles it
+   fine.
+
+Then, with the cable built:
+
+```bash
+python3 firmware/scripts/probe_serial.py --port /dev/ttyUSB0 --listen 30   # power-cycle during this
+python3 firmware/scripts/probe_serial.py --port /dev/ttyUSB0              # active shell matrix
+```
+
+#### Open items
+
+- **Trace LEMO 2, 4, 6.** They cannot be a second RS-232 channel: U3 is the only
+  MAX3221 on `cpu_io_board` and both of its bus pins are taken. Live candidates
+  are an accessory power rail, a cable-detect/ID line into the CPLD (U17,
+  `XC2C256`), or a logic-level second port. The camera-off continuity matrix
+  buckets them without risk:
+  `python3 firmware/scripts/lemo_pinout_probe.py matrix --pins 10 --id bench-broken`
+- **Trace U3 pin 16 `FORCEOFF`.** If it is driven by the CPLD/FPGA rather than
+  tied high, the port is software-gated and may need enabling before it talks.
+- **Trace U3 pin 10 `INVALID`.** If it returns to the CPLD/FPGA, the camera can
+  detect cable presence — a possible trigger for a debug mode.
+- **Trace U3 pin 11 `DIN` and pin 9 `ROUT`** back to the FPGA to determine
+  *which* UART is behind this port. That decides whether the prize here is a
+  VxWorks console or the lens-control `TTY0`, and is the highest-value remaining
+  question on this connector.
+- **Re-confirm on `cam-working-01`** before trusting the pinout on a working
+  camera.
 
 ---
 

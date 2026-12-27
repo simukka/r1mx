@@ -1,18 +1,26 @@
 #!/usr/bin/env bash
 # repackage_firmware.sh — Re-encrypt and repackage modified RED ONE MX firmware
 #
-# Takes a modified software.bin (or software.patched.bin), re-encrypts it,
+# Takes a modified software.bin (e.g. the reconstructed `make relink` image), re-encrypts it,
 # and produces a drop-in replacement redone.su ready to flash via SmartUpgrade.
 #
 # Usage:
 #   ./scripts/repackage_firmware.sh [OPTIONS]
 #
 # Options:
-#   --input PATH      Modified software.bin (default: reverse/build_32/extracted/software.patched.bin)
+#   --input PATH      Modified software.bin (default: reverse/build_32/extracted/software.bin)
 #   --build-dir PATH  Directory with original redone.2 and redone.4 files
 #                     (default: reverse/build_32/extracted)
 #   --output PATH     Output redone.su path (default: /tmp/redone.su)
+#   --sig2 PATH       Use this 128-byte RSA-1024/MD5 signature as redone.2 instead of
+#                     the original. Required whenever --input is a MODIFIED image.
+#   --sig4 PATH       Likewise for redone.4 (the FPGA payload signature). Needed when
+#                     the camera will verify against a key other than RED's.
+#   --fpga PATH       Replace redone.3 with AES(gzip(this fpga.bin)) instead of copying
+#                     the original ciphertext.
 #   --verify          Decrypt and verify the output before writing
+#
+# Produce signatures with:  firmware/scripts/sign_upgrade.py sign --key ... --data ... --out ...
 #
 # Camera installation:
 #   1. Copy output redone.su to CF card: mkdir -p /mnt/cf/upgrade && cp redone.su /mnt/cf/upgrade/
@@ -40,16 +48,22 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PASS='M1H5gwOXh757rIRVY6Gj2tN080AYSX03'
 
 # Defaults
-INPUT="$REPO_ROOT/reverse/build_32/extracted/software.patched.bin"
+INPUT="$REPO_ROOT/reverse/build_32/extracted/software.bin"
 BUILD_DIR="$REPO_ROOT/reverse/build_32/extracted"
 OUTPUT="/tmp/redone.su"
 VERIFY=0
+SIG2=""
+SIG4=""
+FPGA=""
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --input)     INPUT="$2"; shift 2 ;;
         --build-dir) BUILD_DIR="$2"; shift 2 ;;
         --output)    OUTPUT="$2"; shift 2 ;;
+        --sig2)      SIG2="$2"; shift 2 ;;
+        --sig4)      SIG4="$2"; shift 2 ;;
+        --fpga)      FPGA="$2"; shift 2 ;;
         --verify)    VERIFY=1; shift ;;
         -h|--help)
             sed -n '2,40p' "$0" | grep '^#' | sed 's/^# \?//'
@@ -85,10 +99,14 @@ echo ""
 #
 # WARNING: keeping the original redone.2 while replacing redone.1 with MODIFIED
 # software yields a package that FAILS RSA verification on a real camera
-# ("Verifying %s's signature..." -> "Error Verifying Data"). This recipe is valid
-# only for repackaging the UNMODIFIED image. Installing modified firmware needs
-# RED's private key, a re-sign against an embedded key we control, or a hardware
-# reflash.
+# ("Verifying %s's signature..." -> "Verification Failure"). That recipe is valid
+# only for repackaging the UNMODIFIED image.
+#
+# To install MODIFIED firmware, pass --sig2/--sig4 with signatures made by a key the
+# camera trusts. The verifier (runtime 0x1B5FA8, lib/libflashutils/extract.c) reads its
+# public key from /roFs/Red.pem at verify time, so the trusted key can be swapped either
+# in the image being installed or in the live camera's DRAM over JTAG. See
+# reverse/build_32/upgrade_keyswap.md.
 
 check_file() {
     local path="$1"
@@ -141,10 +159,47 @@ gzip -9 -c "$INPUT" | \
 
 echo "    redone.1 size: $(wc -c < "$WORKDIR/redone.1") bytes"
 
-# Copy original components
-cp "$SRC_DIR/redone.2" "$WORKDIR/redone.2"
-cp "$SRC_DIR/redone.3" "$WORKDIR/redone.3"
-cp "$SRC_DIR/redone.4" "$WORKDIR/redone.4"
+# redone.3 — FPGA payload: re-encrypt a supplied fpga.bin, else keep the original blob
+if [[ -n "$FPGA" ]]; then
+    echo "[*] Encrypting $FPGA → redone.3 ..."
+    gzip -9 -c "$FPGA" | \
+        openssl enc -e -aes-256-cbc -md md5 -pass "pass:$PASS" -out "$WORKDIR/redone.3"
+else
+    cp "$SRC_DIR/redone.3" "$WORKDIR/redone.3"
+fi
+
+# redone.2 / redone.4 — signatures
+use_sig() {   # $1=override path  $2=fallback path  $3=dest  $4=label
+    local src="${1:-$2}"
+    if [[ ! -f "$src" ]]; then
+        echo "ERROR: $4 not found: $src" >&2; exit 1
+    fi
+    local n; n="$(wc -c < "$src")"
+    if [[ "$n" -ne 128 ]]; then
+        echo "ERROR: $4 is $n bytes; an RSA-1024 signature must be exactly 128" >&2
+        exit 1
+    fi
+    cp "$src" "$3"
+    if [[ -n "$1" ]]; then
+        echo "    $4: $src  (OURS)"
+    else
+        echo "    $4: $src  (original RED signature)"
+    fi
+}
+echo ""
+echo "[*] Signatures:"
+use_sig "$SIG2" "$SRC_DIR/redone.2" "$WORKDIR/redone.2" "redone.2 (software)"
+use_sig "$SIG4" "$SRC_DIR/redone.4" "$WORKDIR/redone.4" "redone.4 (FPGA)"
+
+if [[ -z "$SIG2" ]]; then
+    ORIG_IN_SHA="$(sha256sum "$INPUT" | cut -d' ' -f1)"
+    if [[ "$ORIG_IN_SHA" != "416e148c9eb4b818bef004ebe6294dcbb1e74026604fdb964178fe9e2b65d9cd" ]]; then
+        echo ""
+        echo "    WARNING: --input is not the stock v32.0.3 image but redone.2 is RED's"
+        echo "             original signature. This package WILL fail verification on a"
+        echo "             stock camera. Pass --sig2 (and --sig4) to sign it yourself."
+    fi
+fi
 
 echo ""
 echo "[*] Packaging into redone.su ..."

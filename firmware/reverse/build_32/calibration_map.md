@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Build 32 v32.0.3 — Calibration Map
 
 What can be **calibrated** in the RED ONE MX Build 32 firmware, where the data lives,

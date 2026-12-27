@@ -1,4 +1,30 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Build 32 — Upgrade package & install-path analysis
+
+> ## ⚠️ PARTIALLY SUPERSEDED (corrected 2026-08-15) — see `upgrade_keyswap.md`
+>
+> **Still correct:** the package format, the AES key, MD5-not-SHA1, that `redone.2 =
+> RSA1024_MD5(software.bin)`, that the keys are PEM files in the `RFS1` `/roFs` image, and
+> that `0x9D29A8` is the key that verifies upgrades.
+>
+> **Wrong — do not use:**
+> - §"How verification works" names `FUN_000a8bdc` / `FUN_000aa840` as the verifier, and
+>   §"No-reflash install paths" tells you to patch `FUN_000af634` at `0x000AF634`. All of
+>   those addresses are `app_modules/profilemgr/profilemgr.cpp`. The Ghidra corpus was built
+>   at base 0 while `software.bin` links for `0x10000`, so function names there are file
+>   offsets but data constants are runtime addresses — matching them against each other
+>   resolved to the wrong module. The real verifier is **`0x1B5FA8`** (file `0x1A5FA8`), and
+>   it returns **0 on success**.
+> - There is **no upgrade error flag at `0xE9E85C`**; that address is written by
+>   `FUN_0005da9c`, a generic logger with 364 xrefs.
+> - §Crypto prints the key at `0x6726F0` as "key #1". That is `/roFs/WindRiver.pem`, which
+>   verifies **neither** signature and is dead in this build (the selector word at runtime
+>   `0x10004` is zero, so `/roFs/Red.pem` is always used).
+>
+> **Also now known:** `VxWorks1`/`VxWorks2` and `FPGA1`/`FPGA2` are **A/B image sets**. The
+> upgrader always writes the inactive bank, read-back-verifies it against the file, and only
+> then flips the active-set byte at offset `0x10000` of the `NVRAM` region. The running image
+> is never touched.
 
 **Question this answers:** can we build modified firmware and install it on a real
 camera via the normal upgrade flow? **Short answer: not directly — upgrades are

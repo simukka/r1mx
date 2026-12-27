@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # RED ONE Build 32 — SSD Validation Analysis
 **Status: In Progress**  
 **Goal:** Patch firmware to accept any SSD, or identify exactly what SSD must report via ATA IDENTIFY.

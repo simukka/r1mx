@@ -1,4 +1,28 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Procedure: Install Modified Firmware via JTAG Signature-Bypass
+
+> ## ⛔ SUPERSEDED — THE ADDRESSES IN THIS DOCUMENT ARE WRONG (corrected 2026-08-15)
+>
+> Every waypoint below (`FUN_000a8bdc` `0x0A8BDC`, `FUN_00210800` `0x210800`,
+> **`FUN_000af634` `0x0AF634`**, `FUN_000adc28` `0x0ADC28`) belongs to
+> `app_modules/profilemgr/profilemgr.cpp`, **not** to the upgrade verifier. That is why none
+> of them ever trapped on cam-working-01 even though the breakpoint self-test passed.
+>
+> Cause: the Ghidra corpus was built with the image at base 0, but `software.bin` links for
+> `0x10000`, so in those decompiles *function* names are file offsets while *data constants*
+> are runtime addresses. Matching "which function references string `0xD43000`" silently
+> resolved to file offset `0xD33000`.
+>
+> The real verifier is **`0x1B5FA8`** (runtime; file `0x1A5FA8`),
+> `lib/libflashutils/extract.c`, and it returns **0 on success**. The verify/flash pipeline is
+> `extractAndVerify` `0x1B6B1C`, erase `0x1B7314`, program `0x1B6E84`, read-back verify
+> `0x1B7544`, `setActiveImage` `0x1B744C`; the master decision branch is `0xE5D60`. There is
+> **no** upgrade error flag at `0xE9E85C`.
+>
+> **Use `upgrade_keyswap.md` instead** — it documents the corrected pipeline and a better
+> procedure (enrol our own signing key via the live `/roFs/Red.pem`, which needs no code
+> addresses at all and leaves signature verification switched on). Sections 1–3 and 6–9 below
+> (safety, packaging, Stage A, negative control, recovery) remain valid; §5's addresses do not.
 
 **Goal (right-to-repair):** prove we can make the *stock* Build-32 firmware accept a
 **modified** upgrade package by intervening over JTAG at the signature-verification step,
@@ -105,13 +129,13 @@ designed to defeat):
 cd firmware
 # find the version string and bump it in place (same byte length)
 grep -abo '32\.0\.3' reverse/build_32/extracted/software.bin    # note the OFFSET(s)
-cp reverse/build_32/extracted/software.bin reverse/build_32/extracted/software.patched.bin
-printf '32.0.4' | dd of=reverse/build_32/extracted/software.patched.bin \
+cp reverse/build_32/extracted/software.bin reverse/build_32/extracted/software.mod.bin
+printf '32.0.4' | dd of=reverse/build_32/extracted/software.mod.bin \
     bs=1 seek=<OFFSET> conv=notrunc
 # (repeat for each occurrence you intend to change; the splash one is what you'll read)
 
 scripts/repackage_firmware.sh \
-    --input     reverse/build_32/extracted/software.patched.bin \
+    --input     reverse/build_32/extracted/software.mod.bin \
     --build-dir reverse/build_32/extracted \
     --output    /tmp/redone.B.su \
     --verify
@@ -256,7 +280,7 @@ version is **unchanged**.
 Rehearse the halt so the live override is minimal:
 
 ```bash
-firmware/scripts/qemu_boot.sh --patched --debug          # gdbstub :1234
+firmware/scripts/qemu_boot.sh --debug          # gdbstub :1234
 # breakpoint 0xAF634 (no reloc under QEMU), practice the r3/PC override
 python3 firmware/scripts/upgrade_bypass_test.py --stage b \
     --port 1234 --no-vm-check --wrapper-addr 0xAF634 --reloc 0

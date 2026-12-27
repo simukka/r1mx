@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # ISE Design Tools 10.x — Step-by-Step Guide for RED ONE MX RE
 
 **Purpose:** Detailed instructions for using the ISE 10.x toolchain on Windows XP to

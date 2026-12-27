@@ -1,0 +1,10 @@
+# lemo_pinout_probe.py capture — 2026-08-15T18:32:09Z
+
+========================================================================
+BUS PIRATE SELF-TEST
+========================================================================
+The firmware requires that NOTHING is connected to the Bus Pirate for
+this test — every IO pin is driven and cross-checked against its
+neighbours, so an attached connector will report false failures.
+
+>>> DISCONNECT every wire from the Bus Pirate.

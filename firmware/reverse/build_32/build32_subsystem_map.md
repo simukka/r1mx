@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # Build 32 v32.0.3 — Subsystem Map & Decompilation Notes
 
 ## Overview

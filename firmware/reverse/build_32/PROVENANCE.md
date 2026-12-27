@@ -1,3 +1,4 @@
+<!-- TIER: T0 — see /TRUTH_TIERS.md -->
 # Build 32 firmware — code provenance map
 
 **Purpose:** know which functions are proprietary **RED** code (must be lifted to

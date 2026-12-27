@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # cam-working-01 — allocator / memory-partition structure (Option B spec)
 
 Harvested 2026-06-14 from the live booted camera (D_text=0x10180), read in the

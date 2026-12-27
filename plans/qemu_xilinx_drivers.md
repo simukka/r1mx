@@ -1,3 +1,4 @@
+<!-- TIER: CANON — see /TRUTH_TIERS.md -->
 # QEMU Emulator — Xilinx Peripheral Driver Plan
 
 **Target:** Complete MMIO peripheral emulation for the RED ONE MX Build 32 firmware  
@@ -152,10 +153,19 @@ xsrc/xpci_v3.c       — V3 semiconductor PCI bridge register layer
    - **Critical:** VxWorks ATA driver will probe at the SiI3512's BARs — must respond to
      `CMD` register reads at BAR0+7 with `DRDY` (0x40) for ATA identify to succeed
 
-3. Add **ISP1562 stub** (`hw/usb/isp1562_stub.c`):
-   - Vendor/device 0x04CC:0x1562, class 0x0C03 (USB OHCI)  
-   - Return vendor ID on config read; NAK all OHCI register accesses initially  
-   - Full OHCI implementation optional (VxWorks USB stack can be disabled)
+3. Add **ISP1562 stub** (`hw/usb/isp1562_stub.c`) — **LOAD-BEARING FOR COLD BOOT, not optional**
+   (verified 2026-06-13, see `boot_reconstruction_status.md` "ROOT CAUSE LOCALIZED"):
+   - Vendor/device 0x04CC:0x1562, class 0x0C03 (USB host controller)
+   - The cold-boot device enumerator `FUN_00367f54` scans PCI config for **class `0x0C03`**
+     and **breaks on the first empty slot**; finding none leaves the device count
+     (`0xE26978`) at 0, so `FUN_00563B58` builds no device contexts and the keystone
+     allocator (`0x5652D0`/`FUN_005651E8`) returns `-7`. This is THE §0.3 keystone.
+   - Must respond to PCI config mechanism #1 (CONFIG_ADDRESS `|0x80000000` / CONFIG_DATA).
+   - Must pass the post-match probe, NOT just ID: the firmware enables the device
+     (cmd `|= 6`), reads a BAR, reads the device reg at `BAR+8`, and if `(val>>8)&0xff > 0x40`
+     it resets and **polls a status reg up to 1000×** for `(reg & 0x10000)==0 && (reg>>24 & 1)`.
+     A bare "NAK-all" stub will NOT satisfy this — model these registers.
+   - Full OHCI/EHCI data path still optional; only enumeration + probe-pass is required.
 
 **Self-test sequence** (from `xpci_selftest.c:XPci_SelfTest()`):
 - Reads the bridge's vendor/device ID register
@@ -272,8 +282,8 @@ usrInit @ 0x36c350  →  bl kernelInit @ 0x5a7f30 (called from 0x36c424)
                                       └── bl sysClkEnable  @ 0x942c (0x36c4e8)
 ```
 
-Confirmed addresses in `software.patched.r1mx.bin` (NOT 0x19460 — the summary's address was
-based on the unpatched binary). Only one `bl 0x942c` exists in the binary; no data-word or
+Confirmed addresses in `software.bin` (NOT 0x19460 — the summary's address was
+based on a mis-resolved reference). Only one `bl 0x942c` exists in the binary; no data-word or
 `lis+addi` reference builds the address anywhere else.
 
 **Observed in 30 s `-d cpu,int --trace 'ppc40x_*'` run (65-patch `--r1mx` binary):**
@@ -297,7 +307,7 @@ root-task dispatch in QEMU, downstream of the existing 65 `--r1mx` patches.
 ```
 ~/src/qemu-r1mx/build/qemu-system-ppc \
   -machine r1mx-virtex4 -m 2G -nographic \
-  -device "loader,file=.../software.patched.r1mx.bin,addr=0x0,force-raw=on" \
+  -device "loader,file=.../software.bin,addr=0x10000,force-raw=on" \
   --trace 'ppc40x_*' --trace 'ppc4xx_pit*' -d int
 ```
 
@@ -321,9 +331,14 @@ Phase 1 (DMA)    ✅ done
 Phase 2 (PCI)    ✅ done
 Phase 3 (Histogram stubs) ✅ done
 Phase 4 (NOR Flash) ✅ done
-Phase 5 (Tick clock)      ⚠️ QEMU side complete (PPC405 internal PIT already modelled);
-                             remaining work is firmware-side — trace why sysClkEnable is
-                             never called and confirm MSR.EE re-enables before the workQ spin
+Phase 5 (Tick clock)      ⚠️ QEMU side complete (PPC405 internal PIT already modelled).
+                             2026-06-02 UPDATE: the "kernelInit never dispatches the root
+                             task" blocker was a self-inflicted bug — firmware patch #57
+                             NOP'd kernelInit's taskActivate call (0x5a8190). With #57
+                             disabled, the root task IS dispatched (rfi @ 0x372838 into
+                             0x381a8c) and runs. New frontier: the root task spins in an
+                             early polling loop (0x380000–0x383400) before reaching
+                             sysClkEnable, so MSR.EE is still 0. See re_reference.md §0.3.
 ```
 
 ---

@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # cam-working-01 — Phase 0 relocation (manual derivation)
 
 **Date:** 2026-06-08
