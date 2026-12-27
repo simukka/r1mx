@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Decompiling the IO-FPGA Bitstream toward Human-Readable HDL
 
 ## Context

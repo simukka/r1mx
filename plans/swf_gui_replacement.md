@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan: Replacing the SWF GUI in RED ONE MX Firmware
 
 ## Context

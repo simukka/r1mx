@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan — Live-HW read of the ATA/SATA register decode (read-only, operator-gated)
 
 **Goal:** settle the `0x1F0`/`0x3F6` decode contradiction (see

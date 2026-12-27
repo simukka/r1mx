@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Working-Camera JTAG Analysis Plan — capture live device behavior to finish QEMU
 
 ## Context & goal

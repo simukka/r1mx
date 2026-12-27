@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Status LCD activity in the QEMU `--gui` emulator
 
 ## Context

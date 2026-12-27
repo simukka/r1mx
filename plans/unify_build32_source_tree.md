@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Unify the Build 32 reconstruction into one buildable source tree
 
 ## Context

@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan: Preservation backup of RED ONE MX internal-flash ("ROM") calibration & identity data
 
 ## Context

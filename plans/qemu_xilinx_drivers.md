@@ -1,3 +1,4 @@
+<!-- TIER: CANON — see /TRUTH_TIERS.md -->
 # QEMU Emulator — Xilinx Peripheral Driver Plan
 
 **Target:** Complete MMIO peripheral emulation for the RED ONE MX Build 32 firmware  

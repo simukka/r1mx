@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan: Connectivity model + MCP for the r1mx toolkit (RS232 cable guide as first consumer)
 
 ## Context

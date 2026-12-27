@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Plan: Emulate the RED ONE MX NOR flash in QEMU — add interleave to `pflash_cfi02`
 
 ## Context
