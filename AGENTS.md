@@ -1,5 +1,17 @@
 # Agent Instructions — r1mx
 
+> **Read `TRUTH_TIERS.md` first.** Every claim in this repo carries a verification tier
+> (T0 verified / T1 single-source / T2 hypothesis / T3 superseded). Do not act on a claim
+> without checking its tier. **QEMU + live JTAG are the arbiters.**
+>
+> **This file's scope:** hardware, repair, datasheets, schematics, mechanical.
+> For firmware RE, the QEMU emulator, and the byte-exact toolchain, see **`CLAUDE.md`**.
+> These two files are *routers* — pointers and conventions, not fact stores.
+>
+> ⚠️ The "Repository Layout" below is partly **stale** (e.g. `patch_firmware.py` was retired;
+> the binary-patch QEMU build is gone — see `firmware/reverse/build_32/src/README.md`).
+> Trust `CLAUDE.md` + `TRUTH_TIERS.md` for current structure until this section is refreshed.
+
 ## Project Purpose
 
 This repository is a **hardware reverse engineering project** for the **RED ONE MX digital cinema camera**, conducted for:

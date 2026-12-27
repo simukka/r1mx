@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # Installing Modified Firmware: Key Enrolment via the Live `/roFs/Red.pem`
 
 **Status:** offline chain built and proven end-to-end (2026-08-15). Hardware phases pending.

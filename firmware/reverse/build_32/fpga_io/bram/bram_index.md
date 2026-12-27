@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # BRAM Blob Index — XC4VFX100 IO-FPGA
 
 Total frames: 25170, frame size: 164B  

@@ -1,3 +1,4 @@
+<!-- TIER: T0 — see /TRUTH_TIERS.md -->
 # Original toolchain — Wind River GNU GCC 3.4.4 (powerpc-wrs-vxworks)
 
 This is the **exact compiler that built the RED ONE MX Build 32 firmware**, hosted in a

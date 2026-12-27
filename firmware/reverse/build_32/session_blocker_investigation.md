@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Session — Blocker Investigation
 
 > ⚠️ **SUPERSEDED (2026-06-02).** The "tight reset loop / 18,701 `^^^` / kernelInit never

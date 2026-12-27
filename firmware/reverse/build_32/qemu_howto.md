@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # Running RED ONE MX Build 32 Firmware in QEMU
 
 Step-by-step guide to emulating the RED ONE MX Build 32 VxWorks firmware

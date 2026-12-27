@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # Host → XMD live-debug bridge (operator runbook)
 
 Lets the **Linux host** drive the live PPC405 over JTAG directly, instead of

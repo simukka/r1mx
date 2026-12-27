@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # cam-working-01 — Phase 3 breakpoint targets (from source provenance)
 
 **Date:** 2026-06-08  **D_text:** 0x10180  → **live = img + 0x10180**

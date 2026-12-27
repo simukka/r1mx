@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # RED ONE Build 32 — Debug Interface Analysis
 **Status: Initial findings complete**
 

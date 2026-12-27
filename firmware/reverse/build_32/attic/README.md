@@ -1,3 +1,4 @@
+<!-- TIER: T3 — see /TRUTH_TIERS.md -->
 # attic — archived, not built
 
 Superseded reconstruction experiments and the obsolete standalone boot/driver stubs,

@@ -1,3 +1,4 @@
+<!-- TIER: T0 — see /TRUTH_TIERS.md -->
 # RED ONE MX — Firmware Reconstruction Workflow
 
 How to turn proprietary RED functions from Ghidra pseudocode into **readable,

@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # QEMU Boot Reconstruction — Status & Next Plan
 
 **Status: 2026-06-21 — ORIGINAL `software.bin` FULLY BOOTS; patched image is BROKEN; one

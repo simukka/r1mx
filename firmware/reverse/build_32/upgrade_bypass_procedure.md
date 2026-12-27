@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Procedure: Install Modified Firmware via JTAG Signature-Bypass
 
 > ## ⛔ SUPERSEDED — THE ADDRESSES IN THIS DOCUMENT ARE WRONG (corrected 2026-08-15)

@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # cam-working-01 — Phase 2 task enumeration (status, CORRECTED)
 
 **Date:** 2026-06-08  **D_text:** 0x10180  **Tool:** firmware/scripts/task_walker.py

@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # Build 32 — Upgrade package & install-path analysis
 
 > ## ⚠️ PARTIALLY SUPERSEDED (corrected 2026-08-15) — see `upgrade_keyswap.md`

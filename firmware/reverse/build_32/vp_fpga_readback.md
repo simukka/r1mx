@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # VP-FPGA Config Readback Procedure
 
 **Target:** the second `XC4VFX100` on the **video_processor_board** (IDCODE `0x01ee4093`,

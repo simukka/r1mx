@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # Frame-buffer DMA — QEMU model gap & boot UART errors
 
 _Session 2026-06-25. Driving Build 32 (software.bin) in qemu-r1mx, monitoring UART._

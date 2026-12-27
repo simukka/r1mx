@@ -1,3 +1,4 @@
+<!-- TIER: CANON — see /TRUTH_TIERS.md -->
 # RED ONE MX — Build 32 Firmware Reverse Engineering Reference
 
 **Purpose:** Single-document reference for firmware reverse engineering of Build 32 v32.0.3.

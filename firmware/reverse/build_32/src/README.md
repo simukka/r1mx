@@ -1,3 +1,4 @@
+<!-- TIER: T0 — see /TRUTH_TIERS.md -->
 # RED ONE MX Build 32 — reconstructed firmware source
 
 This tree is the **reconstructed source** for Build 32. The decompilation goal is to

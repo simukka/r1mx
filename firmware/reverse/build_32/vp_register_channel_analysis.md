@@ -1,3 +1,4 @@
+<!-- TIER: T1 — see /TRUTH_TIERS.md -->
 # VP-FPGA read path — what QEMU must return to clear the RIO/RegPeek wall
 
 _Session 2026-07-02. Static decode (r2) of the read paths that fail **after** the

@@ -1,3 +1,4 @@
+<!-- TIER: T2 — see /TRUTH_TIERS.md -->
 # FPGA Bitstream Decode Notes — XC4VFX100 IO-FPGA
 
 ## Phase 0: Header & Frame Geometry (verified 2026-06-28)
